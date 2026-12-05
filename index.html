@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>군산사랑상품권 가맹점 찾기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 친절한 동네 안내소, 정확하고 차분하게
+   IDEA: 상품권 한 장 — 가게마다 '이 결제수단 됩니다' 도장이 찍힌 쿠폰 묶음
+   PICTURE: 검색창과 결제수단 도장 필터 + 가맹점 쿠폰 카드 목록
+   COLOUR/TYPE: 흰 바탕, 금강 하구 청록 #0d5c75, 상품권 주홍 #d9482b / Gowun Batang + Noto Sans KR
+   LAYOUT: 상단 띠(제목·핵심 숫자) → 필터 → 목록 → 동·업종 분포 → 출처 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1619);--ink:light-dark(#14201f,#e6eeee);--mute:light-dark(#5b6b6c,#9fb1b2);--line:light-dark(#dfe7e8,#26363a);--sea:light-dark(#0d5c75,#5fb6cf);--sea2:light-dark(#e6f1f4,#13262c);--red:light-dark(#d9482b,#ff7a5c);--card:light-dark(#fbfdfd,#111e22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Gowun Batang",serif;line-height:1.1;text-wrap:balance;margin:0}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--sea);color:#fff;padding-bottom:clamp(20px,3vw,36px)}
+:root[data-theme=dark] .top{color:#06161b}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .top{color:#06161b}}
+.top h1{font-size:clamp(30px,5vw,48px)}
+.top p{margin:10px 0 0;max-width:62ch;opacity:.9}
+.kpis{display:flex;flex-wrap:wrap;gap:12px 32px;margin-top:22px}
+.kpi b{display:block;font-size:clamp(24px,3.4vw,34px);font-variant-numeric:tabular-nums;line-height:1.1}
+.kpi span{font-size:14px;opacity:.85}
+.split{display:flex;height:12px;border-radius:6px;overflow:hidden;margin-top:18px;max-width:640px;background:rgba(255,255,255,.25)}
+.split i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;margin-top:8px;opacity:.9}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+</style>
+<header class="band top"><div class="wrap">
+  <h1>군산사랑상품권, 어디서 쓸 수 있을까</h1>
+  <div class="kpis" id="kpis"><div class="kpi"><b>…</b><span>데이터를 불러오는 중</span></div></div>
+  <div class="split" id="split"></div>
+  <div class="legend" id="legend"></div>
+</div></header>
+
+<style>
+.filters{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-block:14px}
+.frow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#q{flex:1 1 260px;height:46px;padding:0 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--card)}
+select{height:46px;padding:0 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);flex:0 1 190px}
+.stamps{display:flex;gap:8px;flex-wrap:wrap}
+.stamp{height:44px;padding:0 14px;border:1.5px dashed var(--sea);border-radius:22px;background:none;color:var(--sea);cursor:pointer;font-weight:500}
+.stamp[aria-pressed=true]{background:var(--sea);color:var(--bg);border-style:solid}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:14px;color:var(--mute);margin-top:10px}
+.reset{background:none;border:0;color:var(--red);cursor:pointer;padding:6px 0;font-size:14px;min-height:32px}
+@media(max-width:600px){select{flex:1 1 45%}.filters{position:static}}
+</style>
+<section class="band filters" aria-label="검색과 필터"><div class="wrap">
+  <div class="frow">
+    <input id="q" type="search" placeholder="가게 이름이나 주소 (예: 짬뽕, 월명동, 이성당)" aria-label="가게 이름이나 주소 검색">
+    <select id="dong" aria-label="동네"><option value="">모든 동네</option></select>
+    <select id="cat" aria-label="업종"><option value="">모든 업종</option></select>
+  </div>
+  <div class="frow" style="margin-top:10px">
+    <div class="stamps" role="group" aria-label="결제수단 (선택한 것이 모두 되는 곳)">
+      <button class="stamp" data-b="1" aria-pressed="false">모바일 (QR)</button>
+      <button class="stamp" data-b="2" aria-pressed="false">카드</button>
+      <button class="stamp" data-b="4" aria-pressed="false">지류 (종이)</button>
+    </div>
+    <select id="sort" aria-label="정렬"><option value="name">이름순</option><option value="pay">결제수단 많은 순</option></select>
+  </div>
+  <div class="meta"><span id="count" aria-live="polite">불러오는 중…</span><span><button class="addnew" id="addnew">목록에 없는 가게 제보</button> · <button class="reset" id="reset">조건 초기화</button></span></div>
+</div></section>
+
+<style>
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px;padding:0;margin:0;list-style:none}
+.shop{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 16px 14px 18px;overflow:hidden}
+.shop::before,.shop::after{content:"";position:absolute;right:62px;width:16px;height:16px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}
+.shop::before{top:-9px}.shop::after{bottom:-9px}
+.shop h3{margin:0;font-size:18px;line-height:1.3;padding-right:4px}
+.cat{font-size:13px;color:var(--mute);margin-top:2px}
+.addr{margin:10px 0 0;font-size:15px}
+.addr small{display:block;color:var(--mute);font-size:13px}
+.tel{font-size:14px;color:var(--mute);white-space:nowrap}
+.pays{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.pay{font-size:13px;padding:2px 9px;border-radius:12px;border:1.5px solid var(--red);color:var(--red);font-weight:500;white-space:nowrap}
+.pay.off{border-color:var(--line);color:var(--mute);text-decoration:line-through;font-weight:400}
+.map{margin-left:auto;font-size:14px;color:var(--sea);font-weight:500;text-decoration:none;padding:6px 0}
+.map:hover{text-decoration:underline}
+.more{display:block;margin:22px auto 0;height:48px;padding:0 28px;border-radius:24px;border:1.5px solid var(--sea);background:none;color:var(--sea);font-weight:700;cursor:pointer}
+.more[hidden]{display:none}
+.empty{padding:40px 0;text-align:center;color:var(--mute)}
+.note{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:light-dark(#fdecea,#3a1a14);color:var(--red);font-size:13.5px;font-weight:500}
+.shop.bad h3{color:var(--mute)}
+.fix{display:block;margin-top:8px;background:none;border:0;padding:4px 0;color:var(--mute);font-size:13px;text-decoration:underline;cursor:pointer;min-height:28px}
+.fix:hover{color:var(--red)}
+.addnew{background:none;border:0;color:var(--sea);cursor:pointer;padding:6px 0;font-size:14px;min-height:32px;text-decoration:underline}
+dialog{border:1px solid var(--line);border-radius:14px;padding:0;max-width:min(520px,94vw);width:100%;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg{padding:22px}
+.dlg h2{font-size:22px}
+.dlg .sub{color:var(--mute);font-size:14px;margin:6px 0 14px}
+.dlg label{display:block;font-size:14px;font-weight:500;margin:12px 0 6px}
+.dlg input,.dlg textarea{width:100%;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--card)}
+.dlg textarea{min-height:90px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{height:38px;padding:0 12px;border:1.5px dashed var(--sea);border-radius:19px;background:none;color:var(--sea);cursor:pointer;font-size:14px}
+.chip[aria-pressed=true]{background:var(--sea);color:var(--bg);border-style:solid}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.acts button{height:46px;padding:0 16px;border-radius:23px;cursor:pointer;font-weight:700}
+.go{background:var(--red);color:#fff;border:0}
+.cp{background:none;border:1.5px solid var(--sea);color:var(--sea)}
+.cl{background:none;border:0;color:var(--mute);margin-left:auto}
+.msg{font-size:13.5px;color:var(--sea);margin:10px 0 0;min-height:1.4em}
+</style>
+<main class="band" style="padding-top:20px"><div class="wrap">
+  <ul class="list" id="list"></ul>
+  <p class="empty" id="empty" hidden>조건에 맞는 가맹점이 없어요. 검색어를 줄이거나 결제수단 선택을 풀어보세요.</p>
+  <button class="more" id="more" hidden>더 보기</button>
+</div></main>
+
+<style>
+.dist{background:var(--sea2)}
+.dist h2{font-size:clamp(24px,3vw,32px)}
+.dist p.lead{color:var(--mute);margin:8px 0 22px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:32px}
+.cols h3{font-size:17px;margin:0 0 10px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:14px;padding:3px 0;width:100%;background:none;border:0;text-align:start;cursor:pointer;min-height:30px}
+.bar:hover .fill{background:var(--red)}
+.bar .lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .trk{height:12px;background:var(--bg);border-radius:6px;overflow:hidden}
+.fill{display:block;height:100%;background:var(--sea);border-radius:6px}
+.bar .n{text-align:right;font-variant-numeric:tabular-nums}
+</style>
+<section class="band dist"><div class="wrap">
+  <h2 id="distTitle">동네별·업종별 가맹점 수</h2>
+  <p class="lead">위에서 고른 조건이 그대로 반영됩니다. 막대를 누르면 그 동네나 업종으로 좁혀서 봅니다.</p>
+  <div class="cols">
+    <div><h3>동네 (상위 15곳)</h3><div id="byDong"></div></div>
+    <div><h3>업종 (상위 10개)</h3><div id="byCat"></div></div>
+  </div>
+</div></section>
+
+<dialog id="dlg" aria-labelledby="dlgT"><form class="dlg" method="dialog" id="fm">
+  <h2 id="dlgT">정보 수정 요청</h2>
+  <p class="sub" id="dlgSub">실제와 다른 정보를 알려 주시면 확인 후 반영할게요.</p>
+  <label for="fName">가게 이름</label><input id="fName" required maxlength="60">
+  <label>무엇이 다른가요?</label>
+  <div class="chips" id="chips" role="group" aria-label="수정 유형"></div>
+  <label for="fText">자세한 내용 (선택)</label>
+  <textarea id="fText" maxlength="500" placeholder="예: 11월에 가 보니 QR 결제만 되고 카드는 안 됐어요."></textarea>
+  <div class="acts">
+    <button type="button" class="go" id="send">인스타그램 DM으로 보내기</button>
+    <button type="button" class="cp" id="copy">내용 복사</button>
+    <button type="button" class="cl" id="close">닫기</button>
+  </div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+</form></dialog>
+
+<style>
+.foot{font-size:14px;color:var(--mute);border-top:1px solid var(--line)}
+.foot p{margin:0 0 8px;max-width:80ch}.foot a{color:var(--sea)}
+</style>
+<footer class="band foot"><div class="wrap">
+  <p><b>출처</b>: 군산시청 일자리경제과 유통화폐계 「가맹점 조회」 (<a href="https://www.gunsan.go.kr/main/m308">www.gunsan.go.kr/main/m308</a>), 공공누리 제4유형(출처표시·비상업적 이용·변경금지). 내용은 바꾸지 않고 검색하기 쉽게 모아 보여 줍니다. 수집일 <span id="fetched">2026-12-04</span>.</p>
+  <p>폐업, 업종 변경, 가맹 기준 변경 등으로 실제와 다를 수 있습니다(예: 현장 답사에서 이성당은 안내와 달리 사용할 수 없었습니다). 방문 전 매장에 사용 가능 여부를 확인하세요. 백화점, 대형마트, 일정 매출액 이상의 매장은 사용이 제한될 수 있습니다.</p>
+  <p>동네는 주소에 적힌 법정동을 기준으로 나눴고, 도로명만 있는 주소는 같은 도로의 다른 가게 동네를 따랐습니다. 동네를 알 수 없는 곳은 '기타'로 묶었습니다.</p>
+  <p>잘못된 정보는 가게 카드의 「정보가 달라요」를 눌러 알려 주세요. 인스타그램 <a href="https://www.instagram.com/gunsan_sp/" target="_blank" rel="noopener">@gunsan_sp</a> DM으로 받아 확인 후 반영합니다.</p>
+  <p>세계와 시민 G22 「비수도권 서포터즈」 · 인스타그램 @gunsan_sp</p>
+</div></footer>
+
+<script>
+{
+const PAY=[[1,"모바일"],[2,"카드"],[4,"지류"]];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt=n=>n.toLocaleString("ko-KR");
+let M,R=[],view=[],shown=0,need=0;const PAGE=30;
+const st={q:"",dong:"",cat:"",need:0,sort:"name"};
+try{Object.assign(st,JSON.parse(localStorage.getItem("gsFilter")||"{}"))}catch(e){}
+const save=()=>{try{localStorage.setItem("gsFilter",JSON.stringify(st))}catch(e){}};
+
+async function load(){
+  const res=await fetch("stores.json");
+  const reader=res.body.getReader();let got=0,chunks=[];
+  for(;;){const {done,value}=await reader.read();if(done)break;chunks.push(value);got+=value.length;$("count").textContent=`가맹점 정보를 받는 중… ${(got/1048576).toFixed(1)}MB`}
+  const all=new Uint8Array(got);let o=0;for(const c of chunks){all.set(c,o);o+=c.length}
+  const arr=JSON.parse(new TextDecoder().decode(all));
+  M=arr[0];R=arr.slice(1).map(r=>({n:r[0],c:r[1],a:r[2],d:r[3],t:r[4],p:r[5],g:r[6],x:r[7]||"",k:(r[0]+" "+r[2]+" "+r[3]).toLowerCase()}));
+  init();
+}
+function init(){
+  const cnt=b=>R.filter(r=>r.p&b).length;
+  const m=cnt(1),c=cnt(2),j=cnt(4),total=R.length;
+  $("kpis").innerHTML=[[fmt(total),"곳의 가맹점"],[fmt(m),"곳에서 모바일(QR)"],[fmt(c),"곳에서 카드"],[fmt(j),"곳에서 지류(종이)"]].map(([b,s])=>`<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join("");
+  const kinds=[[7,"세 가지 모두","#ffd2c4"],[3,"모바일·카드","#ffffff"],[4,"지류만","#ff8a6e"],[0,"기타 조합","#8ec9da"]];
+  const cn=kinds.map(([v])=>v===0?R.filter(r=>![7,3,4].includes(r.p)).length:R.filter(r=>r.p===v).length);
+  $("split").innerHTML=kinds.map((k,i)=>`<i style="width:${cn[i]/total*100}%;background:${k[2]}" title="${k[1]} ${fmt(cn[i])}곳"></i>`).join("");
+  $("legend").innerHTML=kinds.map((k,i)=>`<span><i style="background:${k[2]}"></i>${k[1]} ${Math.round(cn[i]/total*100)}%</span>`).join("");
+  $("dong").innerHTML+=M.dongs.map((d,i)=>`<option value="${i}">${esc(d)}</option>`).join("");
+  $("cat").innerHTML+=M.cats.map((d,i)=>`<option value="${i}">${esc(d)}</option>`).join("");
+  $("fetched").textContent=M.fetched;
+  $("q").value=st.q;$("dong").value=st.dong;$("cat").value=st.cat;$("sort").value=st.sort;
+  if($("dong").value!==st.dong)st.dong="";if($("cat").value!==st.cat)st.cat="";
+  document.querySelectorAll(".stamp").forEach(b=>b.setAttribute("aria-pressed",String(!!(st.need&+b.dataset.b))));
+  apply();
+}
+function filtered(skip){
+  const q=st.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return R.filter(r=>(skip==="dong"||st.dong===""||r.g==+st.dong)&&(skip==="cat"||st.cat===""||r.c==+st.cat)&&(r.p&st.need)===st.need&&q.every(w=>r.k.includes(w)));
+}
+const bits=p=>(p&1)+((p>>1)&1)+((p>>2)&1);
+function apply(){
+  view=filtered();
+  if(st.sort==="pay")view.sort((a,b)=>bits(b.p)-bits(a.p)||a.n.localeCompare(b.n,"ko"));
+  $("count").textContent=`${fmt(view.length)}곳 찾음 (전체 ${fmt(R.length)}곳)`;
+  $("list").innerHTML="";shown=0;more();
+  $("empty").hidden=view.length>0;
+  dist();save();
+}
+function card(r){
+  const map="https://map.kakao.com/?q="+encodeURIComponent(r.n+" "+r.a.replace(/\(.*?\)/g,""));
+  const tel=r.t&&!/^0?2?1{6,}$/.test(r.t)?`<span class="tel">${esc(r.t)}</span>`:"";
+  const i=R.indexOf(r);
+  return `<li class="shop${r.x?" bad":""}"><h3>${esc(r.n)}</h3><div class="cat">${esc(M.cats[r.c])} · ${esc(M.dongs[r.g])}</div>
+  <p class="addr">${esc(r.a)}${r.d?`<small>${esc(r.d)}</small>`:""}</p>${tel}
+  <div class="pays">${PAY.map(([b,l])=>`<span class="pay${r.p&b?"":" off"}">${l}</span>`).join("")}<a class="map" href="${map}" target="_blank" rel="noopener">카카오맵 ↗</a></div>${r.x?`<p class="note">⚠ ${esc(r.x)}</p>`:""}<button class="fix" data-i="${i}">정보가 달라요</button></li>`;
+}
+function more(){
+  const next=view.slice(shown,shown+PAGE);shown+=next.length;
+  $("list").insertAdjacentHTML("beforeend",next.map(card).join(""));
+  $("more").hidden=shown>=view.length;
+  $("more").textContent=`더 보기 (${fmt(view.length-shown)}곳 남음)`;
+}
+function bars(el,rows,max,key){
+  el.innerHTML=rows.map(([i,n,l])=>`<button class="bar" data-k="${key}" data-v="${i}"><span class="lab" title="${esc(l)}">${esc(l)}</span><span class="trk"><span class="fill" style="width:${n/max*100}%"></span></span><span class="n">${fmt(n)}</span></button>`).join("")||`<p class="empty">해당 없음</p>`;
+}
+function dist(){
+  const cd=new Map(),cc=new Map();
+  for(const r of filtered("dong"))cd.set(r.g,(cd.get(r.g)||0)+1);
+  for(const r of filtered("cat"))cc.set(r.c,(cc.get(r.c)||0)+1);
+  const d=[...cd].sort((a,b)=>b[1]-a[1]).slice(0,15).map(([i,n])=>[i,n,M.dongs[i]]);
+  const c=[...cc].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([i,n])=>[i,n,M.cats[i]]);
+  bars($("byDong"),d,d[0]?.[1]||1,"dong");bars($("byCat"),c,c[0]?.[1]||1,"cat");
+}
+let tm;
+$("q").addEventListener("input",e=>{clearTimeout(tm);tm=setTimeout(()=>{st.q=e.target.value;apply()},180)});
+for(const k of ["dong","cat","sort"])$(k).addEventListener("change",e=>{st[k]=e.target.value;apply()});
+document.querySelectorAll(".stamp").forEach(b=>b.addEventListener("click",()=>{st.need^=+b.dataset.b;b.setAttribute("aria-pressed",String(!!(st.need&+b.dataset.b)));apply()}));
+$("more").addEventListener("click",more);
+$("reset").addEventListener("click",()=>{Object.assign(st,{q:"",dong:"",cat:"",need:0,sort:"name"});$("q").value="";$("dong").value="";$("cat").value="";$("sort").value="name";document.querySelectorAll(".stamp").forEach(b=>b.setAttribute("aria-pressed","false"));apply()});
+document.querySelector(".dist").addEventListener("click",e=>{const b=e.target.closest(".bar");if(!b)return;st[b.dataset.k]=b.dataset.v;$(b.dataset.k).value=b.dataset.v;apply();$("list").scrollIntoView({behavior:"smooth",block:"start"})});
+const TYPES=["가맹점이 아니에요","결제수단이 달라요","폐업·이전했어요","주소·전화가 달라요","목록에 없는 가맹점","기타"];
+let cur=null,pick=new Set();
+$("chips").innerHTML=TYPES.map(t=>`<button type="button" class="chip" aria-pressed="false">${t}</button>`).join("");
+$("chips").addEventListener("click",e=>{const b=e.target.closest(".chip");if(!b)return;const t=b.textContent;pick.has(t)?pick.delete(t):pick.add(t);b.setAttribute("aria-pressed",String(pick.has(t)))});
+function openDlg(r){
+  cur=r;pick.clear();$("msg").textContent="";$("fText").value="";
+  document.querySelectorAll(".chip").forEach(b=>b.setAttribute("aria-pressed","false"));
+  $("fName").value=r?r.n:"";$("fName").readOnly=!!r;
+  $("dlgT").textContent=r?"정보 수정 요청":"목록에 없는 가게 제보";
+  $("dlgSub").textContent=r?r.a:"상품권을 쓸 수 있는데 목록에 없는 가게를 알려 주세요. 주소도 적어 주시면 좋아요.";
+  if(!r){pick.add("목록에 없는 가맹점");document.querySelectorAll(".chip").forEach(b=>{if(b.textContent==="목록에 없는 가맹점")b.setAttribute("aria-pressed","true")})}
+  $("dlg").showModal();
+}
+function compose(){
+  const name=$("fName").value.trim();
+  if(!name){$("msg").textContent="가게 이름을 적어 주세요.";$("fName").focus();return null}
+  if(!pick.size&&!$("fText").value.trim()){$("msg").textContent="무엇이 다른지 하나 이상 골라 주세요.";return null}
+  return ["[군산사랑상품권 가맹점 정보 수정 요청]","가게: "+name+(cur?" ("+cur.a+")":""),"유형: "+([...pick].join(", ")||"-"),"내용: "+($("fText").value.trim()||"-")].join("\n");
+}
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand("copy")}catch(_){}ta.remove();return ok}}
+$("copy").addEventListener("click",async()=>{const t=compose();if(!t)return;$("msg").textContent=await copyText(t)?"복사했어요. 인스타그램 @gunsan_sp DM에 붙여 넣어 보내 주세요.":"복사하지 못했어요. 내용을 직접 적어 DM으로 보내 주세요."});
+$("send").addEventListener("click",async()=>{const t=compose();if(!t)return;const ok=await copyText(t);$("msg").textContent=ok?"내용을 복사했어요. 열리는 인스타그램 DM 창에 붙여 넣고 보내 주세요.":"인스타그램 DM 창에 내용을 적어 보내 주세요.";window.open("https://ig.me/m/gunsan_sp","_blank","noopener")});
+$("close").addEventListener("click",()=>$("dlg").close());
+$("list").addEventListener("click",e=>{const b=e.target.closest(".fix");if(b)openDlg(R[+b.dataset.i])});
+$("addnew").addEventListener("click",()=>openDlg(null));
+load().catch(e=>{$("count").textContent="가맹점 정보를 불러오지 못했어요. 새로고침해 주세요."});
+}
+</script>
+</body>
+</html>
