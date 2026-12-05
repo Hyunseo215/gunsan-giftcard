@@ -123,7 +123,14 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .mapbox summary{cursor:pointer;font-weight:700;color:var(--sea);padding:6px 0;min-height:36px}
 #map{height:min(420px,60vh);border-radius:12px;border:1px solid var(--line);margin-top:8px;z-index:0}
 .maptip{font-size:13px;color:var(--mute);margin:6px 0 0}
-.leaflet-tooltip.dl{font:600 12px "Noto Sans KR",sans-serif;background:rgba(255,255,255,.92);border:0;box-shadow:none;padding:1px 5px;color:#0d5c75}
+.leaflet-tooltip.dl{font:600 13px "Noto Sans KR",sans-serif;background:#fff;border:0;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.18);padding:4px 8px;color:#14201f}
+.leaflet-tooltip.dl::before{display:none}
+.bub{display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(217,72,43,.82);color:#fff;font:700 11px/1 "Noto Sans KR",sans-serif;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25);cursor:pointer;transition:transform .15s}
+.bub:hover{transform:scale(1.08)}
+.bub.sel{background:#0d5c75}
+.bub.sm{font-size:0}
+#map{background:light-dark(#eef3f4,#16232a)}
+.leaflet-container{font-family:"Noto Sans KR",sans-serif}
 </style>
 <main class="band" style="padding-top:20px"><div class="wrap">
   <details class="mapbox" id="mapbox" open><summary>지도로 보기 — 동네별 가맹점 수</summary>
@@ -262,8 +269,9 @@ function dist(){
 let LM=null,layer=null;
 function initMap(){
   if(LM||!window.L||!M.geo)return;
-  LM=L.map("map",{scrollWheelZoom:false}).setView([35.972,126.715],12);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(LM);
+  LM=L.map("map",{scrollWheelZoom:false,zoomControl:true,attributionControl:true}).fitBounds([[35.935,126.66],[36.0,126.77]]);
+  const dark=matchMedia("(prefers-color-scheme: dark)").matches&&document.documentElement.dataset.theme!=="light";
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/"+(dark?"dark_all":"light_all")+"/{z}/{x}/{y}{r}.png",{maxZoom:19,subdomains:"abcd",attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'}).addTo(LM);
   layer=L.layerGroup().addTo(LM);
 }
 function drawMap(){
@@ -273,8 +281,9 @@ function drawMap(){
   const max=Math.max(1,...cnt.values());
   for(const [g,n] of cnt){const p=M.geo[g]; if(!p)continue;
     const sel=st.dong!==""&&+st.dong===g;
-    L.circleMarker(p,{radius:5+22*Math.sqrt(n/max),color:sel?"#d9482b":"#0d5c75",weight:sel?3:1.5,fillColor:sel?"#d9482b":"#0d5c75",fillOpacity:.35})
-     .bindTooltip(M.dongs[g]+" "+fmt(n)+"곳",{className:"dl"})
+    const d=Math.round(16+34*Math.sqrt(n/max));
+    L.marker(p,{icon:L.divIcon({className:"",html:`<div class="bub${sel?" sel":""}${d<26?" sm":""}" style="width:${d}px;height:${d}px">${n>=1000?(n/1000).toFixed(1)+"k":n}</div>`,iconSize:[d,d],iconAnchor:[d/2,d/2]}),zIndexOffset:n,riseOnHover:true,keyboard:true,title:M.dongs[g]+" "+n+"곳"})
+     .bindTooltip(M.dongs[g]+" · "+fmt(n)+"곳",{className:"dl",direction:"top",offset:[0,-d/2]})
      .on("click",()=>{st.dong=String(g);$("dong").value=st.dong;apply()}).addTo(layer);}
 }
 let tm;
