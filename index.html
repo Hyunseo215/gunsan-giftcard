@@ -130,12 +130,16 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .bub.sel{background:#0d5c75}
 .bub.sm{font-size:0}
 #map{background:light-dark(#eef3f4,#16232a)}
+#map .leaflet-tile-pane{filter:saturate(.3) contrast(.92) brightness(1.04)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) #map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.25) brightness(.8) contrast(.9)}}
+:root[data-theme=dark] #map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.25) brightness(.8) contrast(.9)}
+.bub.grp{background:rgba(13,92,117,.85)}
 .leaflet-container{font-family:"Noto Sans KR",sans-serif}
 </style>
 <main class="band" style="padding-top:20px"><div class="wrap">
   <details class="mapbox" id="mapbox" open><summary>지도로 보기 — 동네별 가맹점 수</summary>
     <div id="map" role="region" aria-label="동네별 가맹점 수 지도"></div>
-    <p class="maptip">원 크기는 지금 조건에 맞는 가맹점 수예요. 원을 누르면 그 동네로 좁혀서 봅니다. 위치는 동네 중심 기준이라 실제 가게 위치는 카드의 「카카오맵」으로 확인하세요.</p>
+    <p class="maptip">원 크기는 지금 조건에 맞는 가맹점 수예요. 파란 원은 가까운 동네를 묶은 것이라 누르면 확대되고, 빨간 원을 누르면 그 동네로 좁혀서 봅니다. 위치는 동네 중심 기준이라 실제 가게 위치는 카드의 「카카오맵」으로 확인하세요.</p>
   </details>
   <ul class="list" id="list"></ul>
   <p class="empty" id="empty" hidden>조건에 맞는 가맹점이 없어요. 검색어를 줄이거나 결제수단 선택을 풀어보세요.</p>
@@ -270,8 +274,8 @@ let LM=null,layer=null;
 function initMap(){
   if(LM||!window.L||!M.geo)return;
   LM=L.map("map",{scrollWheelZoom:false,zoomControl:true,attributionControl:true}).fitBounds([[35.935,126.66],[36.0,126.77]]);
-  const dark=matchMedia("(prefers-color-scheme: dark)").matches&&document.documentElement.dataset.theme!=="light";
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/"+(dark?"dark_all":"light_all")+"/{z}/{x}/{y}{r}.png",{maxZoom:19,subdomains:"abcd",attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'}).addTo(LM);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(LM);
+  LM.on("zoomend",drawMap);
   layer=L.layerGroup().addTo(LM);
 }
 function drawMap(){
@@ -279,12 +283,23 @@ function drawMap(){
   layer.clearLayers();
   const cnt=new Map(); for(const r of filtered("dong"))cnt.set(r.g,(cnt.get(r.g)||0)+1);
   const max=Math.max(1,...cnt.values());
-  for(const [g,n] of cnt){const p=M.geo[g]; if(!p)continue;
-    const sel=st.dong!==""&&+st.dong===g;
-    const d=Math.round(16+34*Math.sqrt(n/max));
-    L.marker(p,{icon:L.divIcon({className:"",html:`<div class="bub${sel?" sel":""}${d<26?" sm":""}" style="width:${d}px;height:${d}px">${n>=1000?(n/1000).toFixed(1)+"k":n}</div>`,iconSize:[d,d],iconAnchor:[d/2,d/2]}),zIndexOffset:n,riseOnHover:true,keyboard:true,title:M.dongs[g]+" "+n+"곳"})
-     .bindTooltip(M.dongs[g]+" · "+fmt(n)+"곳",{className:"dl",direction:"top",offset:[0,-d/2]})
-     .on("click",()=>{st.dong=String(g);$("dong").value=st.dong;apply()}).addTo(layer);}
+  const size=n=>Math.min(64,Math.round(20+30*Math.sqrt(n/max)));
+  const pts=[...cnt].filter(([g])=>M.geo[g]).map(([g,n])=>({gs:[g],n,ll:L.latLng(M.geo[g]),px:LM.latLngToContainerPoint(M.geo[g])})).sort((a,b)=>b.n-a.n);
+  const cl=[];
+  for(const p of pts){
+    const hit=cl.find(c=>c.px.distanceTo(p.px)<(size(c.n)+size(p.n))/2+4);
+    if(hit){const t=hit.n+p.n;hit.px=L.point((hit.px.x*hit.n+p.px.x*p.n)/t,(hit.px.y*hit.n+p.px.y*p.n)/t);hit.n=t;hit.gs.push(...p.gs)}
+    else cl.push({...p});
+  }
+  for(const c of cl){
+    const d=size(c.n), grp=c.gs.length>1, ll=LM.containerPointToLatLng(c.px);
+    const sel=!grp&&st.dong!==""&&+st.dong===c.gs[0];
+    const label=c.n>=1000?(c.n/1000).toFixed(1)+"k":c.n;
+    const names=grp?c.gs.slice(0,3).map(g=>M.dongs[g]).join("·")+(c.gs.length>3?` 외 ${c.gs.length-3}곳`:""):M.dongs[c.gs[0]];
+    L.marker(ll,{icon:L.divIcon({className:"",html:`<div class="bub${sel?" sel":""}${grp?" grp":""}${d<28?" sm":""}" style="width:${d}px;height:${d}px">${label}</div>`,iconSize:[d,d],iconAnchor:[d/2,d/2]}),zIndexOffset:c.n,riseOnHover:true,title:names+" "+c.n+"곳"})
+     .bindTooltip(names+" · "+fmt(c.n)+"곳"+(grp?"<br><small>누르면 확대돼요</small>":""),{className:"dl",direction:"top",offset:[0,-d/2]})
+     .on("click",()=>{ if(grp){LM.fitBounds(L.latLngBounds(c.gs.map(g=>M.geo[g])).pad(.3),{maxZoom:16})} else {st.dong=String(c.gs[0]);$("dong").value=st.dong;apply()} }).addTo(layer);
+  }
 }
 let tm;
 $("q").addEventListener("input",e=>{clearTimeout(tm);tm=setTimeout(()=>{st.q=e.target.value;apply()},180)});
