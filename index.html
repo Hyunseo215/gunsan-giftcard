@@ -280,7 +280,7 @@ function dist(){
   const c=[...cc].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([i,n])=>[i,n,M.cats[i]]);
   bars($("byDong"),d,d[0]?.[1]||1,"dong");bars($("byCat"),c,c[0]?.[1]||1,"cat");
 }
-let kfail=false,KM=null,kov=[],kinfo=null,kgeo=null,gcache={},kgen=0;
+let lastPin=false,kfail=false,KM=null,kov=[],kinfo=null,kgeo=null,gcache={},kgen=0;
 try{gcache=JSON.parse(localStorage.getItem("gsGeo")||"{}")}catch(e){}
 const saveG=()=>{try{localStorage.setItem("gsGeo",JSON.stringify(gcache))}catch(e){}};
 const PINMAX=60;
@@ -317,6 +317,7 @@ function showInfo(r,pos){
   el.innerHTML=`<button class="x" aria-label="닫기">×</button><b>${esc(r.n)}</b><small>${esc(M.cats[r.c])} · ${esc(r.a)}</small><div class="pays">${PAY.map(([b,l])=>`<span class="pay${r.p&b?"":" off"}">${l}</span>`).join("")}</div>${r.x?`<p class="note">⚠ ${esc(r.x)}</p>`:""}<a class="map" href="${map}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px">카카오맵에서 길찾기 ↗</a>`;
   el.querySelector(".x").onclick=()=>{kinfo.setMap(null);kinfo=null};
   kinfo=new kakao.maps.CustomOverlay({position:pos,content:el,yAnchor:1,zIndex:10});kinfo.setMap(KM);
+  KM.panTo(new kakao.maps.LatLng(pos.getLat()+0.0009*Math.pow(2,KM.getLevel()-3),pos.getLng()));
 }
 async function drawKakao(){
   if(kfail&&!KM)return false;
@@ -325,6 +326,7 @@ async function drawKakao(){
   document.querySelectorAll(".onmap").forEach(b=>b.hidden=!pinMode());
   if(!pinMode()){
     $("mapstat").textContent="";
+    if(lastPin){lastPin=false;KM.setLevel(7);KM.setCenter(new kakao.maps.LatLng(35.972,126.712))}
     const cnt=new Map(); for(const r of filtered("dong"))cnt.set(r.g,(cnt.get(r.g)||0)+1);
     const max=Math.max(1,...cnt.values()), size=n=>Math.min(64,Math.round(20+30*Math.sqrt(n/max)));
     const proj=KM.getProjection();
@@ -342,6 +344,7 @@ async function drawKakao(){
     }
     return true;
   }
+  lastPin=true;
   const list=view.slice(0,Math.min(shown,PINMAX));
   $("mapstat").textContent=`목록 위쪽 ${list.length}곳의 위치를 찾는 중…`;
   const bounds=new kakao.maps.LatLngBounds();let ok=0;
