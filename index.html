@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=76cca7fd5afb14975a0469ed6137ec6d&libraries=services&autoload=false"></script>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: 친절한 동네 안내소, 정확하고 차분하게
@@ -134,12 +135,20 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) #map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.25) brightness(.8) contrast(.9)}}
 :root[data-theme=dark] #map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.25) brightness(.8) contrast(.9)}
 .bub.grp{background:rgba(13,92,117,.85)}
+.kmap #map .leaflet-tile-pane{filter:none}
+.pin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#d9482b;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.3);cursor:pointer}
+.pin.off{background:#8a9597}.pin.on{background:#0d5c75;width:32px;height:32px}
+.kinfo{position:relative;bottom:44px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:200px;max-width:260px;box-shadow:0 4px 14px rgba(0,0,0,.2);font:14px/1.45 "Noto Sans KR",sans-serif}
+.kinfo b{display:block;font-size:15px}.kinfo small{color:var(--mute);display:block}
+.kinfo .pays{margin-top:6px}.kinfo .x{position:absolute;top:4px;right:6px;border:0;background:none;color:var(--mute);font-size:18px;cursor:pointer;min-width:28px;min-height:28px}
+.onmap{margin-left:8px;font-size:14px;color:var(--sea);font-weight:500;background:none;border:0;padding:6px 0;cursor:pointer}
+.mapstat{font-size:13px;color:var(--mute);margin-top:4px;min-height:1.3em}
 .leaflet-container{font-family:"Noto Sans KR",sans-serif}
 </style>
 <main class="band" style="padding-top:20px"><div class="wrap">
-  <details class="mapbox" id="mapbox" open><summary>지도로 보기 — 동네별 가맹점 수</summary>
+  <details class="mapbox" id="mapbox" open><summary>지도로 보기</summary>
     <div id="map" role="region" aria-label="동네별 가맹점 수 지도"></div>
-    <p class="maptip">원 크기는 지금 조건에 맞는 가맹점 수예요. 파란 원은 가까운 동네를 묶은 것이라 누르면 확대되고, 빨간 원을 누르면 그 동네로 좁혀서 봅니다. 위치는 동네 중심 기준이라 실제 가게 위치는 카드의 「카카오맵」으로 확인하세요.</p>
+    <p class="mapstat" id="mapstat" aria-live="polite"></p><p class="maptip" id="maptip">원 크기는 지금 조건에 맞는 가맹점 수예요. 파란 원은 가까운 동네를 묶은 것이라 누르면 확대되고, 빨간 원을 누르면 그 동네로 좁혀서 봅니다. 동네를 고르거나 검색하면 목록의 가게들이 지도에 핀으로 찍혀요.</p>
   </details>
   <ul class="list" id="list"></ul>
   <p class="empty" id="empty" hidden>조건에 맞는 가맹점이 없어요. 검색어를 줄이거나 결제수단 선택을 풀어보세요.</p>
@@ -251,13 +260,14 @@ function card(r){
   const i=R.indexOf(r);
   return `<li class="shop${r.x?" bad":""}"><h3>${esc(r.n)}</h3><div class="cat">${esc(M.cats[r.c])} · ${esc(M.dongs[r.g])}</div>
   <p class="addr">${esc(r.a)}${r.d?`<small>${esc(r.d)}</small>`:""}</p>${tel}
-  <div class="pays">${PAY.map(([b,l])=>`<span class="pay${r.p&b?"":" off"}">${l}</span>`).join("")}<a class="map" href="${map}" target="_blank" rel="noopener">카카오맵 ↗</a></div>${r.x?`<p class="note">⚠ ${esc(r.x)}</p>`:""}<button class="fix" data-i="${i}">정보가 달라요</button></li>`;
+  <div class="pays">${PAY.map(([b,l])=>`<span class="pay${r.p&b?"":" off"}">${l}</span>`).join("")}<button class="onmap" data-i="${i}" hidden>지도에서 보기</button><a class="map" href="${map}" target="_blank" rel="noopener">카카오맵 ↗</a></div>${r.x?`<p class="note">⚠ ${esc(r.x)}</p>`:""}<button class="fix" data-i="${i}">정보가 달라요</button></li>`;
 }
 function more(){
   const next=view.slice(shown,shown+PAGE);shown+=next.length;
   $("list").insertAdjacentHTML("beforeend",next.map(card).join(""));
   $("more").hidden=shown>=view.length;
   $("more").textContent=`더 보기 (${fmt(view.length-shown)}곳 남음)`;
+  if(KM)drawKakao();
 }
 function bars(el,rows,max,key){
   el.innerHTML=rows.map(([i,n,l])=>`<button class="bar" data-k="${key}" data-v="${i}"><span class="lab" title="${esc(l)}">${esc(l)}</span><span class="trk"><span class="fill" style="width:${n/max*100}%"></span></span><span class="n">${fmt(n)}</span></button>`).join("")||`<p class="empty">해당 없음</p>`;
@@ -270,15 +280,98 @@ function dist(){
   const c=[...cc].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([i,n])=>[i,n,M.cats[i]]);
   bars($("byDong"),d,d[0]?.[1]||1,"dong");bars($("byCat"),c,c[0]?.[1]||1,"cat");
 }
+let kfail=false,KM=null,kov=[],kinfo=null,kgeo=null,gcache={},kgen=0;
+try{gcache=JSON.parse(localStorage.getItem("gsGeo")||"{}")}catch(e){}
+const saveG=()=>{try{localStorage.setItem("gsGeo",JSON.stringify(gcache))}catch(e){}};
+const PINMAX=60;
+function pinMode(){return st.dong!==""||st.q.trim()!==""||view.length<=300}
+function kclear(){for(const o of kov)o.setMap(null);kov=[];if(kinfo){kinfo.setMap(null);kinfo=null}}
+function initKakao(){
+  if(KM||kfail||!(window.kakao&&kakao.maps&&kakao.maps.LatLng))return;
+  $("map").innerHTML="";document.querySelector(".mapbox").classList.add("kmap");
+  KM=new kakao.maps.Map($("map"),{center:new kakao.maps.LatLng(35.972,126.712),level:7});
+  KM.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
+  KM.setZoomable(true);
+  kgeo=new kakao.maps.services.Geocoder();
+  kakao.maps.event.addListener(KM,"zoom_changed",()=>{if(!pinMode())drawKakao()});
+}
+function bubbleEl(html,cls,d,title,onclick){
+  const el=document.createElement("div");el.className="bub "+cls;el.style.width=el.style.height=d+"px";el.textContent=html;el.title=title;
+  el.setAttribute("role","button");el.tabIndex=0;el.addEventListener("click",onclick);el.addEventListener("keydown",e=>{if(e.key==="Enter")onclick()});return el;
+}
+function geocode(r){
+  const key=r.a;
+  if(key in gcache)return Promise.resolve(gcache[key]);
+  return new Promise(res=>{
+    const clean=r.a.replace(/\(.*?\)/g,"").replace(/,.*$/,"").trim();
+    kgeo.addressSearch(clean,(out,status)=>{
+      const v=status===kakao.maps.services.Status.OK&&out[0]?[+(+out[0].y).toFixed(6),+(+out[0].x).toFixed(6)]:null;
+      gcache[key]=v;res(v);
+    });
+  });
+}
+function showInfo(r,pos){
+  if(kinfo)kinfo.setMap(null);
+  const el=document.createElement("div");el.className="kinfo";
+  const map="https://map.kakao.com/?q="+encodeURIComponent(r.n+" "+r.a.replace(/\(.*?\)/g,""));
+  el.innerHTML=`<button class="x" aria-label="닫기">×</button><b>${esc(r.n)}</b><small>${esc(M.cats[r.c])} · ${esc(r.a)}</small><div class="pays">${PAY.map(([b,l])=>`<span class="pay${r.p&b?"":" off"}">${l}</span>`).join("")}</div>${r.x?`<p class="note">⚠ ${esc(r.x)}</p>`:""}<a class="map" href="${map}" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px">카카오맵에서 길찾기 ↗</a>`;
+  el.querySelector(".x").onclick=()=>{kinfo.setMap(null);kinfo=null};
+  kinfo=new kakao.maps.CustomOverlay({position:pos,content:el,yAnchor:1,zIndex:10});kinfo.setMap(KM);
+}
+async function drawKakao(){
+  if(kfail&&!KM)return false;
+  initKakao(); if(!KM)return false;
+  const gen=++kgen; kclear();
+  document.querySelectorAll(".onmap").forEach(b=>b.hidden=!pinMode());
+  if(!pinMode()){
+    $("mapstat").textContent="";
+    const cnt=new Map(); for(const r of filtered("dong"))cnt.set(r.g,(cnt.get(r.g)||0)+1);
+    const max=Math.max(1,...cnt.values()), size=n=>Math.min(64,Math.round(20+30*Math.sqrt(n/max)));
+    const proj=KM.getProjection();
+    const pts=[...cnt].filter(([g])=>M.geo[g]).map(([g,n])=>({gs:[g],n,px:proj.containerPointFromCoords(new kakao.maps.LatLng(...M.geo[g]))})).sort((a,b)=>b.n-a.n);
+    const cl=[];
+    for(const p of pts){const hit=cl.find(c=>Math.hypot(c.px.x-p.px.x,c.px.y-p.px.y)<(size(c.n)+size(p.n))/2+4);
+      if(hit){const t=hit.n+p.n;hit.px=new kakao.maps.Point((hit.px.x*hit.n+p.px.x*p.n)/t,(hit.px.y*hit.n+p.px.y*p.n)/t);hit.n=t;hit.gs.push(...p.gs)}else cl.push({...p})}
+    for(const c of cl){
+      const d=size(c.n),grp=c.gs.length>1,label=c.n>=1000?(c.n/1000).toFixed(1)+"k":String(c.n);
+      const names=grp?c.gs.slice(0,3).map(g=>M.dongs[g]).join("·")+(c.gs.length>3?` 외 ${c.gs.length-3}곳`:""):M.dongs[c.gs[0]];
+      const el=bubbleEl(label,(grp?"grp":"")+(d<28?" sm":""),d,names+" "+c.n+"곳",()=>{
+        if(grp){const b=new kakao.maps.LatLngBounds();c.gs.forEach(g=>b.extend(new kakao.maps.LatLng(...M.geo[g])));KM.setBounds(b,60,60,60,60)}
+        else{st.dong=String(c.gs[0]);$("dong").value=st.dong;apply()}});
+      const o=new kakao.maps.CustomOverlay({position:proj.coordsFromContainerPoint(c.px),content:el,zIndex:c.n});o.setMap(KM);kov.push(o);
+    }
+    return true;
+  }
+  const list=view.slice(0,Math.min(shown,PINMAX));
+  $("mapstat").textContent=`목록 위쪽 ${list.length}곳의 위치를 찾는 중…`;
+  const bounds=new kakao.maps.LatLngBounds();let ok=0;
+  for(const r of list){
+    const v=await geocode(r); if(gen!==kgen)return true;
+    if(!v)continue; ok++;
+    const pos=new kakao.maps.LatLng(v[0],v[1]);bounds.extend(pos);
+    const el=document.createElement("div");el.className="pin"+(r.p?"":" off");el.title=r.n;el.setAttribute("role","button");el.tabIndex=0;
+    const open=()=>showInfo(r,pos);el.addEventListener("click",open);el.addEventListener("keydown",e=>{if(e.key==="Enter")open()});
+    const o=new kakao.maps.CustomOverlay({position:pos,content:el,yAnchor:1.1,zIndex:2});o.setMap(KM);kov.push(o);r.ll=pos;
+  }
+  saveG();
+  if(ok)KM.setBounds(bounds,50,50,50,50);
+  $("mapstat").textContent=ok?`지도에 ${ok}곳 표시${view.length>list.length?` (목록 위쪽 ${list.length}곳까지)`:""}. 핀을 누르면 가게 정보가 나와요.`:"표시할 수 있는 위치를 찾지 못했어요.";
+  return true;
+}
+document.addEventListener("click",e=>{const b=e.target.closest(".onmap");if(!b||!KM)return;const r=R[+b.dataset.i];
+  const go=p=>{KM.setLevel(3);KM.panTo(p);showInfo(r,p);$("mapbox").open=true;$("map").scrollIntoView({behavior:"smooth",block:"center"})};
+  if(r.ll)go(r.ll);else geocode(r).then(v=>{saveG();if(v)go(new kakao.maps.LatLng(v[0],v[1]));else $("mapstat").textContent="이 가게의 위치를 찾지 못했어요. 「카카오맵」 버튼으로 확인해 주세요."})});
 let LM=null,layer=null;
 function initMap(){
-  if(LM||!window.L||!M.geo)return;
+  if(KM||LM||!window.L||!M.geo)return;
   LM=L.map("map",{scrollWheelZoom:false,zoomControl:true,attributionControl:true}).fitBounds([[35.935,126.66],[36.0,126.77]]);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(LM);
   LM.on("zoomend",drawMap);
   layer=L.layerGroup().addTo(LM);
 }
 function drawMap(){
+  if(KM||(!kfail&&window.kakao&&kakao.maps&&kakao.maps.LatLng)){drawKakao();return}
+  if(window.kakao&&!kfail)return;
   initMap(); if(!LM)return;
   layer.clearLayers();
   const cnt=new Map(); for(const r of filtered("dong"))cnt.set(r.g,(cnt.get(r.g)||0)+1);
@@ -333,6 +426,7 @@ $("send").addEventListener("click",async()=>{const t=compose();if(!t)return;cons
 $("close").addEventListener("click",()=>$("dlg").close());
 $("list").addEventListener("click",e=>{const b=e.target.closest(".fix");if(b)openDlg(R[+b.dataset.i])});
 $("addnew").addEventListener("click",()=>openDlg(null));
+if(window.kakao&&kakao.maps&&kakao.maps.load){kakao.maps.load(()=>{if(M)drawMap()});setTimeout(()=>{if(!KM){kfail=true;if(M)drawMap()}},7000)}
 load().catch(e=>{$("count").textContent="가맹점 정보를 불러오지 못했어요. 새로고침해 주세요."});
 }
 </script>
